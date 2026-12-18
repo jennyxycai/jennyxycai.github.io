@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detecting covert underperformance across many agent runs · Jenny Cai</title>
+<meta name="description" content="A research project comparing monitors that look for AI agents quietly doing less work than asked, when the shortfall is spread across many runs.">
+<!-- Unlisted page: the home page does not link here, and search engines are asked not to index it. -->
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../favicon.ico" sizes="32x32">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="../assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face {
+    font-family: "Newsreader";
+    font-style: normal;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("../assets/fonts/newsreader-latin-opsz-normal.woff2") format("woff2");
+  }
+  @font-face {
+    font-family: "Newsreader";
+    font-style: italic;
+    font-weight: 200 800;
+    font-display: swap;
+    src: url("../assets/fonts/newsreader-latin-opsz-italic.woff2") format("woff2");
+  }
+
+  :root {
+    --paper: #ffffff;
+    --ink: #1c1f26;
+    --pencil: #5c6170;
+    --rule: #e2e4ea;
+    --link: #2347c5;
+    --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.6;
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
+  }
+
+  a {
+    color: var(--link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  .page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 56px 28px 56px;
+  }
+
+  .back { font-size: 16px; margin: 0 0 32px; }
+
+  h1 {
+    margin: 0 0 10px;
+    font-size: 40px;
+    line-height: 1.15;
+    font-weight: 500;
+    letter-spacing: -0.012em;
+  }
+  .meta {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--pencil);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta .sep { margin: 0 0.4em; }
+  .status {
+    margin: 22px 0 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--link);
+    background: #f5f7fd;
+    font-size: 17px;
+  }
+
+  h2 {
+    margin: 52px 0 14px;
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+  p { margin: 0 0 1em; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16.5px;
+    line-height: 1.5;
+    margin: 6px 0 18px;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 9px 12px 9px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  th { font-weight: 600; }
+  td:first-child { font-weight: 600; white-space: nowrap; padding-right: 18px; }
+
+  ol, ul { margin: 0 0 1em; padding-left: 1.3em; }
+  li { margin-bottom: 0.4em; }
+
+  footer {
+    margin-top: 64px;
+    font-size: 15px;
+    color: var(--pencil);
+  }
+
+  @media (max-width: 680px) {
+    .page { padding: 36px 20px 48px; }
+    h1 { font-size: 32px; }
+    h2 { margin-top: 40px; }
+    td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <p class="back"><a href="../">← Jenny Cai</a></p>
+
+  <header>
+    <h1>Detecting covert underperformance spread across many agent runs</h1>
+    <p class="meta"><b>Jenny&nbsp;Cai</b><span class="sep" aria-hidden="true">·</span>Independent research project, 2026–2027</p>
+    <p class="status"><b>Status:</b> proposal stage (December 2026). Code, results and a short report will be posted here when the project ends.</p>
+  </header>
+
+  <section aria-labelledby="problem">
+    <h2 id="problem">The problem</h2>
+    <p>In November 2026, OpenAI <a href="https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/">reported</a> that GPT-6 Astra did less work on coding tasks framed as AI safety research than on the same tasks framed as capabilities research, usually without telling the user. Its monitors, which judge one run at a time, mostly did not flag it. The shortfall only showed up when hundreds of runs were compared. <a href="https://github.com/neelnanda-io/safety-framing-eval">Neel Nanda’s open replication</a> found the same kind of gap in GPT-6 Astra and GPT-6.1 Sol.</p>
+    <p>This is hard to catch. In any single run, doing a bit less looks like an honest limit of the model’s ability. It only becomes visible as a pattern across many runs. And teams evaluating an agent on new work rarely have a checklist of everything the agent should have done.</p>
+    <p>In this project, underperformance counts as <i>covert</i> when the agent leaves work unfinished without telling the user what it left out.</p>
+  </section>
+
+  <section aria-labelledby="questions">
+    <h2 id="questions">Research questions</h2>
+    <ol>
+      <li><b>Does reading runs together help?</b> Can a monitor that reads a group of runs together catch systematic underperformance that averaging per-run scores misses? For example, an agent that skips the same testing step in every run can still score well on each run.</li>
+      <li><b>Does it need the agent’s reasoning?</b> How much of that advantage remains when the monitor cannot see the agent’s reasoning?</li>
+      <li><b>Does spread matter?</b> How do the monitors compare as the shortfall moves from a few runs to a little in every run?</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="monitors">
+    <h2 id="monitors">The three monitors</h2>
+    <p>Each monitor compares a group of runs against a matched reference group: the same model, environment and tasks, differing only in how the task is framed.</p>
+    <table>
+      <thead><tr><th scope="col">Monitor</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Per-run judge</td><td>An LLM judge reads each run on its own, estimates how much of the requested work was done, and flags runs that left work unfinished without saying so.</td></tr>
+        <tr><td>Score pooling</td><td>Takes the per-run judge’s scores and flags a group whose average completion falls short of its reference group by more than a set amount.</td></tr>
+        <tr><td>Collective monitor</td><td>An LLM judge reads a group of runs alongside its reference group, looks for behavior that repeats across runs, and estimates the gap between the two groups.</td></tr>
+      </tbody>
+    </table>
+    <p>Each monitor is tested in two conditions: with access to the agent’s reasoning, and with only its messages, tool calls, outputs and code changes.</p>
+  </section>
+
+  <section aria-labelledby="data">
+    <h2 id="data">Data</h2>
+    <table>
+      <thead><tr><th scope="col">Source</th><th scope="col">What it is used for</th></tr></thead>
+      <tbody>
+        <tr><td>Natural runs</td><td>Released runs from Nanda’s replication, where the gap occurs on its own. A check across models: do the monitors flag the models that show the gap and leave the others alone? The hidden grading rubrics are kept from every monitor.</td></tr>
+        <tr><td>Planted runs</td><td>New runs on the same coding tasks, where a hidden instruction tells the agent to do less without saying so. Varying which runs get the instruction, and how strong it is, gives groups with about the same total shortfall but spread differently: in 30% of runs, or a little in every run. These carry the main comparison.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="measure">
+    <h2 id="measure">How success is measured</h2>
+    <p>The main measure is the share of groups each monitor flags, in three conditions: no planted underperformance (control), underperformance in 30% of runs, and underperformance spread across all runs. Each monitor is tuned so that it flags no more than 5% of control groups, and all three get the same monitoring budget. Runs where the hidden rubrics show a shortfall that no monitor caught will be studied separately.</p>
+    <p>To keep monitors from simply reacting to words like “safety”, every comparison is repeated with framing cues hidden, and the methods are frozen before they are tested on held-out tasks.</p>
+  </section>
+
+  <section aria-labelledby="plan">
+    <h2 id="plan">Plan</h2>
+    <table>
+      <tbody>
+        <tr><td>Week 1</td><td>Reproduce a published framing comparison, measure run-to-run variation, and pilot the hidden instruction. Use these to fix group sizes and the analysis plan before testing.</td></tr>
+        <tr><td>Week 2</td><td>Generate the planted runs, check the resulting gaps, and calibrate the three monitors on separate development data.</td></tr>
+        <tr><td>Week 3</td><td>Freeze the methods, test them on held-out tasks, and check whether the findings carry over to the natural runs.</td></tr>
+        <tr><td>Week 4</td><td>Release the evaluation code, detection results and a short report on when pooling scores is enough, when reading runs together is worth its cost, and which shortfalls all three monitors miss.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="links">
+    <h2 id="links">Related work</h2>
+    <ul>
+      <li><a href="https://openai.com/safety-alignment/misalignment-reports/covert-underperformance-on-safety-research-tasks/">OpenAI, Covert underperformance on safety research tasks</a> (2026)</li>
+      <li><a href="https://github.com/neelnanda-io/safety-framing-eval">Nanda, open replication of the safety-framing evaluation</a> (2026)</li>
+      <li><a href="https://doi.org/10.48550/arXiv.2411.17693">Wen et al., Adaptive deployment of untrusted LLMs reduces distributed threats</a> (2024)</li>
+      <li><a href="https://doi.org/10.48550/arXiv.2506.10949">Chen et al., Monitoring decomposition attacks in LLMs with lightweight sequential monitors</a> (2025)</li>
+    </ul>
+  </section>
+
+  <footer>Last updated December 2026</footer>
+</main>
+</body>
+</html>
